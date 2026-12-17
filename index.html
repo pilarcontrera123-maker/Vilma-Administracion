@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+        <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -27,8 +27,8 @@
 
       <form onsubmit="event.preventDefault(); validarLogin();" class="space-y-4 text-sm">
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Usuario</label>
-          <input type="text" id="login-usuario" required autocomplete="username" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-purple-600 outline-none">
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Correo electrónico</label>
+          <input type="email" id="login-usuario" required autocomplete="username" class="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-purple-600 outline-none">
         </div>
         <div>
           <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Contraseña</label>
@@ -770,7 +770,10 @@
     };
     // =========================================================================
 
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const uidAutorizado = "SwpUFPfOb8hddhcAF8u1mH5XB9F3";
     const db = getFirestore(app);
     const docRef = doc(db, "vilma_sistema", "datos_principales");
 
@@ -784,39 +787,42 @@
     let anioAgendaActual = new Date().getFullYear();
     let fechaSeleccionadaAgenda = new Date().toISOString().split('T')[0];
 
-    onSnapshot(docRef, (snapshot) => {
-      const badge = document.getElementById('estado-nube');
-      if (badge) {
-        badge.className = "text-[10px] bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full flex items-center gap-1";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> En Vivo (Nube)`;
-      }
-
-      if (snapshot.exists()) {
+    let cancelarEscucha = null;
+    let datosListos = false;
+    function bloquearApp() {
+      datosListos = false;
+      document.getElementById('app-contenido').classList.add('hidden');
+      document.getElementById('pantalla-login').classList.remove('hidden');
+    }
+    onAuthStateChanged(auth, (user) => {
+      if (cancelarEscucha) cancelarEscucha();
+      cancelarEscucha = null;
+      bloquearApp();
+      dbProductos = []; dbOperaciones = []; dbGastos = []; dbIngresosManuales = []; itemsOrdenActual = [];
+      if (!user) return;
+      if (user.uid !== uidAutorizado) { alert('Usuario no autorizado.'); signOut(auth); return; }
+      cancelarEscucha = onSnapshot(docRef, { includeMetadataChanges: true }, (snapshot) => {
+        if (auth.currentUser?.uid !== uidAutorizado) return;
+        if (snapshot.metadata.fromCache) { bloquearApp(); return; }
+        if (!snapshot.exists()) { bloquearApp(); alert('No se encontró el documento original. No se crearán datos nuevos.'); return; }
         const data = snapshot.data();
         dbProductos = data.productos || [];
         dbOperaciones = data.operaciones || [];
         dbGastos = data.gastos || [];
         dbIngresosManuales = data.ingresosManuales || [];
-      } else {
-        dbProductos = [];
-        guardarDB();
-      }
-
-      renderTablaStock();
-      renderHistorial();
-      renderCajaMovimientos();
-      renderCalendarioMensual();
-      actualizarAgendaDetalle(fechaSeleccionadaAgenda);
-    }, (error) => {
-      console.error("Error conectando a Firebase:", error);
-      const badge = document.getElementById('estado-nube');
-      if (badge) {
-        badge.className = "text-[10px] bg-red-500/20 text-red-200 border border-red-400/30 px-2 py-0.5 rounded-full flex items-center gap-1";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> Revisar Reglas Firebase`;
-      }
+        renderTablaStock(); renderHistorial(); renderCajaMovimientos(); renderCalendarioMensual(); actualizarAgendaDetalle(fechaSeleccionadaAgenda);
+        datosListos = true;
+        document.getElementById('pantalla-login').classList.add('hidden');
+        document.getElementById('app-contenido').classList.remove('hidden');
+        const badge = document.getElementById('estado-nube');
+        badge.className = "text-[10px] bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full";
+        badge.textContent = 'En Vivo (Nube)';
+        lucide.createIcons();
+      }, (error) => { bloquearApp(); console.error(error); alert('No se pudo leer Firebase. Verifica las reglas y la conexión.'); });
     });
 
     async function guardarDB() {
+      if (!datosListos || auth.currentUser?.uid !== uidAutorizado) { alert("Datos no sincronizados. No se guardará información."); return false; }
       try {
         // Limpiar cualquier propiedad undefined para que Firestore nunca rechace el guardado
         const payload = JSON.parse(JSON.stringify({
@@ -825,7 +831,7 @@
           gastos: dbGastos,
           ingresosManuales: dbIngresosManuales
         }));
-        await setDoc(docRef, payload);
+        await setDoc(docRef, payload, { merge: true });
         return true;
       } catch (e) {
         alert("Error al guardar en la nube (" + e.message + "). Revisa las reglas de Firestore en Firebase Console.");
@@ -834,23 +840,17 @@
       }
     }
 
-    window.validarLogin = function() {
-      const u = document.getElementById('login-usuario').value.trim().toLowerCase();
-      const c = document.getElementById('login-clave').value.trim();
-
-      if ((u === 'admin' && c === '4578') || (u === 'vilma' && c === '4578')) {
-        document.getElementById('pantalla-login').classList.add('hidden');
-        document.getElementById('app-contenido').classList.remove('hidden');
-        lucide.createIcons();
-      } else {
-        alert('Credenciales incorrectas.');
-      }
+    window.validarLogin = async function() {
+      const email = document.getElementById('login-usuario').value.trim();
+      const clave = document.getElementById('login-clave').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, clave);
+        document.getElementById('login-clave').value = '';
+      } catch (error) { console.error(error); alert('No se pudo iniciar sesión. Verifica el correo y la contraseña.'); }
     };
-
-    window.cerrarSesion = function() {
-      document.getElementById('app-contenido').classList.add('hidden');
-      document.getElementById('pantalla-login').classList.remove('hidden');
-      document.getElementById('login-clave').value = '';
+    window.cerrarSesion = async function() {
+      bloquearApp();
+      try { await signOut(auth); location.reload(); } catch (error) { console.error(error); alert('No se pudo cerrar sesión. Intenta nuevamente.'); }
     };
 
     window.switchTab = function(tab) {

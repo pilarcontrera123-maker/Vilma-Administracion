@@ -1,4 +1,4 @@
-        <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -765,8 +765,8 @@
     const CONFIG_LOCAL = {
       nombre: "VILMA WEDDINGS",
       subtitulo: "Vestidos de fiesta — Venta y alquiler",
-      direccion: "Av. San Martín 450, La Rioja",
-      horarios: "Lunes a Viernes de 9:30 a 13:00 y 17:30 a 21:00 hs | Sábados de 10:00 a 13:30 hs"
+      direccion: "San Nicolás de Bari (O) 916, La Rioja, Capital",
+      horarios: "Lunes a viernes de 19:30 a 22:00 hs"
     };
     // =========================================================================
 
@@ -1096,7 +1096,10 @@
             }
             .firmas-grid {
               display: grid;
-              grid-template-columns: 1fr 1fr;
+              grid-template-columns: minmax(0, 1fr);
+              max-width: 320px;
+              margin-left: auto;
+              margin-right: auto;
               gap: 30px;
               margin-top: 32px;
               page-break-inside: avoid;
@@ -1174,7 +1177,7 @@
               <li><strong>Total pendiente a abonar al retirar:</strong> $${totalRetirar.toLocaleString()}</li>
             </ul>
             <div>El saldo del alquiler y el depósito de garantía deberán encontrarse abonados al momento de retirar el vestido.</div>
-            <div>La seña será imputada al precio total del alquiler y <strong>no tiene devolución en caso de cancelación</strong> por parte de la clienta. Las condiciones de cancelación, reprogramación y devolución de la seña deberán ser informadas y aceptadas al momento de la reserva, respetando los derechos que correspondan a la clienta conforme a la legislación vigente.</div>
+            <div>La seña será imputada al precio total del alquiler y <strong>no tiene devolución en caso de cancelación</strong> por parte de la clienta.</div>
           </div>
 
           <div class="clausula">
@@ -1250,12 +1253,6 @@
               <div style="text-align: left; margin-top: 6px;">
                 Aclaración: ${op.clienta}<br>
                 DNI: ${op.dni || '____________________'}
-              </div>
-            </div>
-            <div class="firma-box">
-              <div class="linea">Firma de Vilma Weddings</div>
-              <div style="text-align: left; margin-top: 6px;">
-                Fecha: ____ / ____ / ______
               </div>
             </div>
           </div>
